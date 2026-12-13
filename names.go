@@ -52,6 +52,9 @@ func ParseNames(s string) []Name {
 // trailing comma, as in "A B, C D, and E F", is allowed.
 func commaList(raw string) []string {
 	const minNames, minWords = 3, 2
+	if strings.Count(raw, ",") < minNames-1 {
+		return nil
+	}
 	parts := splitDepthZero(raw, func(c byte) bool { return c == ',' }, true)
 	if len(parts) < minNames {
 		return nil

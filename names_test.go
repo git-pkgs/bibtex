@@ -31,6 +31,7 @@ func TestParseNames(t *testing.T) {
 		{"Kele\\c{s}temur, Tar{\\i}k", []n{{First: "Tarık", Last: "Keleştemur"}}},
 		{"{World Health Organization}", []n{{Last: "World Health Organization", Literal: true}}},
 		{"{Barnes and Noble}", []n{{Last: "Barnes and Noble", Literal: true}}},
+		{"{Doe, Smith, Inc.}", []n{{Last: "Doe, Smith, Inc.", Literal: true}}},
 		{`{\"O}zil`, []n{{Last: "Özil"}}},
 		{"{Barnes} {Noble}", []n{{First: "Barnes", Last: "Noble"}}},
 		{"{van} Gogh, Vincent", []n{{First: "Vincent", Last: "van Gogh"}}},
