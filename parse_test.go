@@ -314,6 +314,17 @@ func TestReadAndReadFile(t *testing.T) {
 	}
 }
 
+func TestReadByteLimitBoundary(t *testing.T) {
+	const entry = "@misc{k,}\n"
+	opts := bibtex.ParseOptions{MaxBytes: int64(len(entry))}
+	if _, err := bibtex.Read(strings.NewReader(entry), opts); err != nil {
+		t.Fatalf("at limit: %v", err)
+	}
+	if _, err := bibtex.Read(strings.NewReader(entry+"x"), opts); !errors.Is(err, bibtex.ErrLimit) {
+		t.Fatalf("over limit: %v", err)
+	}
+}
+
 func TestParseCopiesInput(t *testing.T) {
 	data := []byte(software)
 	f, err := bibtex.Parse(data)
