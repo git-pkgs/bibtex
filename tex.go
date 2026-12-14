@@ -1,6 +1,7 @@
 package bibtex
 
 import (
+	"bytes"
 	"strings"
 	"unicode/utf8"
 )
@@ -36,13 +37,15 @@ const maxAccentNesting = 4
 // kept, braces are removed and whitespace is collapsed. Math between $
 // signs is kept verbatim.
 func PlainText(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	plain(&b, s, 0)
-	return string(collapseSpace([]byte(b.String()), true))
+	if !strings.ContainsAny(s, "{}~$-`'\\ \t\n\r\f\v") {
+		return s
+	}
+	b := bytes.NewBuffer(make([]byte, 0, len(s)))
+	plain(b, s, 0)
+	return string(collapseSpace(b.Bytes(), true))
 }
 
-func plain(b *strings.Builder, s string, nesting int) {
+func plain(b *bytes.Buffer, s string, nesting int) {
 	for i := 0; i < len(s); {
 		c := s[i]
 		switch c {
@@ -94,7 +97,7 @@ func plain(b *strings.Builder, s string, nesting int) {
 }
 
 // command handles the control sequence at s[i] and returns the next offset.
-func command(b *strings.Builder, s string, i, nesting int) int {
+func command(b *bytes.Buffer, s string, i, nesting int) int {
 	if i+1 >= len(s) {
 		return i + 1
 	}
@@ -177,8 +180,8 @@ func argument(s string, i int) (string, int) {
 	return s[i : i+size], i + size
 }
 
-func accent(b *strings.Builder, arg string, mark rune, nesting int) {
-	var inner strings.Builder
+func accent(b *bytes.Buffer, arg string, mark rune, nesting int) {
+	var inner bytes.Buffer
 	if nesting < maxAccentNesting {
 		plain(&inner, arg, nesting+1)
 	} else {
