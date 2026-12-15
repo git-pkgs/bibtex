@@ -178,6 +178,29 @@ func TestParseRecoversAfterUnterminatedValue(t *testing.T) {
 	}
 }
 
+func TestParseRecoversAfterMalformedEntryCRLF(t *testing.T) {
+	src := "@misc{bad, title = {Broken\r\n@misc{ok, title = {Müller}}\r\n"
+	f, err := bibtex.Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Entries) != 2 || f.Entries[0].Key != "bad" || f.Entries[0].Get(titleField) != "Broken" {
+		t.Fatalf("entries %+v", f.Entries)
+	}
+	if e := f.Entries[1]; e.Key != "ok" || e.Get(titleField) != muller || e.Line != 2 || e.Column != 1 {
+		t.Fatalf("recovered entry %+v", e)
+	}
+	if got := codes(f.Diagnostics); !reflect.DeepEqual(got, []string{"unterminated_value", "unterminated_entry"}) {
+		t.Fatalf("diagnostics %v", got)
+	}
+	if d := f.Diagnostics[0]; d.Line != 1 || d.Column != 20 {
+		t.Fatalf("unterminated_value at %d:%d, want 1:20", d.Line, d.Column)
+	}
+	if d := f.Diagnostics[1]; d.Line != 1 || d.Column != 1 {
+		t.Fatalf("unterminated_entry at %d:%d, want 1:1", d.Line, d.Column)
+	}
+}
+
 func TestParseWindows1252(t *testing.T) {
 	src := []byte("@misc{k, author = {M\xfcller, J\xf6rg}, title = {\x93Quoted\x94}}")
 	f, err := bibtex.Parse(src)
