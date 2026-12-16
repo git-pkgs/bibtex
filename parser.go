@@ -71,9 +71,7 @@ func (p *parser) parseAll() error {
 func (p *parser) extract() error {
 	fences := fencedBlocks(p.data)
 	covered := 0
-	// blockEnds caches dedentEnd by indent; an entry before the cached end
-	// shares it, which keeps many entries in one block linear.
-	blockEnds := map[int]int{}
+	var dedents dedentEnds
 	for p.err == nil && p.pos < len(p.data) {
 		i := bytes.IndexByte(p.data[p.pos:], '@')
 		if i < 0 {
@@ -88,12 +86,7 @@ func (p *parser) extract() error {
 		if k := sort.Search(len(fences), func(k int) bool { return fences[k][1] > at }); k < len(fences) && at >= fences[k][0] {
 			p.end = fences[k][1]
 		} else if indent := lineIndent(p.data, at); indent > 0 {
-			if end, ok := blockEnds[indent]; ok && at < end {
-				p.end = end
-			} else {
-				p.end = dedentEnd(p.data, at, indent)
-				blockEnds[indent] = p.end
-			}
+			p.end = dedents.end(p.data, at, indent)
 		}
 		p.pos = at
 		p.blockquote = inBlockquote(p.data, at)

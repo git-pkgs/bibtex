@@ -85,6 +85,32 @@ func TestExtractBoundsBrokenEntries(t *testing.T) {
 	}
 }
 
+func TestExtractBoundsNestedIndents(t *testing.T) {
+	src := "  @misc{outer, title = {Outer}}\n" +
+		"      @misc{inner, title = {Unclosed\n" +
+		"\n" +
+		"    Prose indented less than inner.\n" +
+		"      @misc{sibling, title = {Sibling}}\n" +
+		" Prose indented less than outer.\n" +
+		"  @misc{later, title = {Unclosed\n" +
+		"  More of the same block.\n" +
+		"Prose at the margin.\n" +
+		"    @misc{last, title = {Last}}\n"
+	f, err := bibtex.Extract([]byte(src), bibtex.ParseOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if keys := entryKeys(f); !reflect.DeepEqual(keys, []string{"outer", "inner", "sibling", "later", "last"}) {
+		t.Fatalf("keys %v", keys)
+	}
+	if v := f.Entries[1].Get("title"); v != "Unclosed" {
+		t.Fatalf("inner value ran past its block: %q", v)
+	}
+	if v := f.Entries[3].Get("title"); v != "Unclosed More of the same block." {
+		t.Fatalf("later value not bounded by its block: %q", v)
+	}
+}
+
 func TestExtractIgnoresNonEntries(t *testing.T) {
 	for _, src := range []string{
 		"",

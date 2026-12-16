@@ -1,6 +1,9 @@
 package bibtex
 
-import "bytes"
+import (
+	"bytes"
+	"sort"
+)
 
 // fencedBlocks returns the content byte ranges of Markdown fenced code
 // blocks. An unclosed fence runs to the end of the input, as in CommonMark.
@@ -183,31 +186,83 @@ func lineIndent(data []byte, at int) int {
 	return n
 }
 
-// dedentEnd bounds an entry in an indented code block, such as a
-// reStructuredText code directive. It returns the start of the first
-// non-blank line after at indented less than indent, or the end of that
-// line when it starts with a closing delimiter.
-func dedentEnd(data []byte, at, indent int) int {
-	i := bytes.IndexByte(data[at:], '\n')
+// dedentEnds bounds entries in indented code blocks, such as a
+// reStructuredText code directive. An entry ends at the start of the first
+// later non-blank line indented less, or the end of that line when it starts
+// with a closing delimiter.
+//
+// It scans forward only as far as the entry asked about needs and keeps the
+// bounds of the blocks it passes, so no line is scanned twice however the
+// indents nest.
+type dedentEnds struct {
+	// next is the start of the first unscanned line.
+	next int
+	// blocks holds the scanned blocks by indent, in input order.
+	blocks map[int][]dedentBlock
+	// open holds the indents of unresolved blocks, shallowest first. The
+	// open block for an indent is the last one in blocks.
+	open []int
+}
+
+// dedentBlock is a run of entries at one indent with no shallower line
+// between them, which therefore share an end. at is the @ of the first, and
+// end is -1 until resolved.
+type dedentBlock struct{ at, end int }
+
+// end returns the bound for the entry whose @ is at at, indent bytes into its
+// line. Calls must be in increasing order of at.
+func (d *dedentEnds) end(data []byte, at, indent int) int {
+	if at >= d.next {
+		d.next = at - indent
+		clear(d.blocks)
+		d.open = d.open[:0]
+		d.scanLine(data)
+	}
+	blocks := d.blocks[indent]
+	i := sort.Search(len(blocks), func(i int) bool { return blocks[i].at > at }) - 1
 	if i < 0 {
 		return len(data)
 	}
-	for start := at + i + 1; start < len(data); {
-		end := len(data)
-		if j := bytes.IndexByte(data[start:], '\n'); j >= 0 {
-			end = start + j + 1
-		}
-		n := 0
-		for start+n < end && (data[start+n] == ' ' || data[start+n] == '\t') {
-			n++
-		}
-		if start+n < end && !isSpace(data[start+n]) && n < indent {
-			if data[start+n] == '}' || data[start+n] == ')' {
-				return end
-			}
-			return start
-		}
-		start = end
+	for blocks[i].end < 0 && d.next < len(data) {
+		d.scanLine(data)
 	}
-	return len(data)
+	if blocks[i].end < 0 {
+		return len(data)
+	}
+	return blocks[i].end
+}
+
+func (d *dedentEnds) scanLine(data []byte) {
+	start, end := d.next, len(data)
+	if j := bytes.IndexByte(data[start:], '\n'); j >= 0 {
+		end = start + j + 1
+	}
+	d.next = end
+	n := 0
+	for start+n < end && (data[start+n] == ' ' || data[start+n] == '\t') {
+		n++
+	}
+	at := start + n
+	if at >= end || isSpace(data[at]) {
+		return
+	}
+	bound := start
+	if data[at] == '}' || data[at] == ')' {
+		bound = end
+	}
+	for len(d.open) > 0 && d.open[len(d.open)-1] > n {
+		closed := d.blocks[d.open[len(d.open)-1]]
+		closed[len(closed)-1].end = bound
+		d.open = d.open[:len(d.open)-1]
+	}
+	if n == 0 || data[at] != '@' || len(d.open) > 0 && d.open[len(d.open)-1] == n {
+		return
+	}
+	if looksLikeEntry(data, at) {
+		if d.blocks == nil {
+			d.blocks = map[int][]dedentBlock{}
+		}
+		d.blocks[n] = append(d.blocks[n], dedentBlock{at, -1})
+		d.open = append(d.open, n)
+	}
 }
