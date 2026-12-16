@@ -95,6 +95,7 @@ func TestExtractIgnoresNonEntries(t *testing.T) {
 		"@pytest.mark.parametrize(\"a,b\", [(1, 2)])",
 		"@Component({\n  selector: 'app',\n})",
 		"text @misc{inline, title = {Mid-line}}",
+		"@misc{k",
 	} {
 		f, err := bibtex.Extract([]byte(src), bibtex.ParseOptions{})
 		if err != nil {
