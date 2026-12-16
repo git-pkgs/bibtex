@@ -40,6 +40,9 @@ func TestPathologicalInputs(t *testing.T) {
 		{"long value", "@misc{k, t = {" + strings.Repeat("x", 2<<20) + "}}", bibtex.ErrLimit},
 		{"fences", strings.Repeat("```\n@misc{k,\n", entries), nil},
 		{"indented blocks", strings.Repeat("  @misc{k, t = {\n", entries), nil},
+		{"indented run", strings.Repeat(" @a{,}\n", 16<<20/7), bibtex.ErrLimit},
+		{"indent staircase", indentStaircase(2800), nil},
+		{"indent staircase and blank lines", indentStaircase(1000) + strings.Repeat("\n", size), nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -100,6 +103,16 @@ func macroFanOut() string {
 	b.WriteString("@string{big = {" + strings.Repeat("x", 1<<20-16) + "}}\n")
 	for i := 0; i < 100; i++ {
 		b.WriteString("@misc{k" + itoa(i) + ", a = big}\n")
+	}
+	return b.String()
+}
+
+// indentStaircase puts each entry one space deeper than the last, so no two
+// share an indented block.
+func indentStaircase(n int) string {
+	var b strings.Builder
+	for i := 1; i <= n; i++ {
+		b.WriteString(strings.Repeat(" ", i) + "@misc{k, t = {x}}\n")
 	}
 	return b.String()
 }
